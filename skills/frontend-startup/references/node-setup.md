@@ -10,6 +10,10 @@ node -v; npm -v
 command -v pnpm bun yarn 2>/dev/null
 ```
 
+Read `command -v`'s **stdout lines**, not its exit code — with several names it
+exits non-zero if *any* one is missing, so `command -v pnpm bun yarn || echo none`
+prints the found paths and then wrongly claims none.
+
 Precedence for the version to offer as default:
 
 1. `.node-version` or `.nvmrc` in the target directory
