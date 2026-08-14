@@ -22,9 +22,6 @@ token block in your entry CSS.
 Unstyled, accessible primitives from the MUI + Radix maintainers — the
 successor line to Radix's primitives, one package rather than one per component.
 
-Not Uber's Base Web (`baseui` on npm), which is a styled library with its own
-Styletron runtime. If the user meant that one, confirm before installing.
-
 ```bash
 <pm> add @base-ui-components/react
 ```

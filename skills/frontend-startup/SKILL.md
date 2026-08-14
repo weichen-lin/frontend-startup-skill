@@ -81,9 +81,7 @@ Skips that are correct, not lazy:
   option list rather than offering a combination that will not install.
 - Q4 GSAP + React → `@gsap/react`'s `useGSAP` is mandatory, not optional. Note it
   in the confirmation table.
-- If the user says "base ui" / "baseui" in free text, it is ambiguous — Base UI
-  (`@base-ui-components/react`) and Uber's Base Web (`baseui`) are different
-  libraries. Ask which before installing.
+- "base ui" / "baseui" always means `@base-ui-components/react`. Do not ask.
 - Q9 is skipped for shadcn because its generated components already ship a CVA +
   `cn()` convention. For every other Q8 answer it is **required**, not optional:
   unstyled primitives with no agreed variant mechanism produce a different
