@@ -17,6 +17,11 @@ Then, always: lint/format flavour (Biome or ESLint + Prettier), testing (Vitest 
 Testing Library, optionally Playwright), and component library + theme tokens
 (shadcn/ui · Base UI · Radix · hand-rolled).
 
+Picking anything other than shadcn adds one more question — the **styling
+convention** for those unstyled primitives (CVA + `cn()` · tailwind-variants ·
+plain `className` passthrough) — and scaffolds one worked component in it. shadcn
+skips the question because its generated files already carry that convention.
+
 ## What it does after
 
 Generates with the framework's own CLI, wires the chosen pieces together in
@@ -58,7 +63,7 @@ skills/frontend-startup/
     astro.md          content collections, island hydration
     css.md            Tailwind v4 @theme, CSS Modules, vanilla-extract
     routing.md        TanStack Router, React Router hash vs browser
-    ui-theme.md       shadcn, Base UI, Radix, semantic tokens, dark mode
+    ui-theme.md       shadcn, Base UI, Radix, styling conventions, tokens, dark mode
     quality.md        Biome, ESLint+Prettier, Vitest, Playwright
 ```
 

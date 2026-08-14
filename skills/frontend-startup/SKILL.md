@@ -72,6 +72,7 @@ not *whether*:
 | 6 | Lint + format | Biome (one tool, fast) · ESLint + Prettier (widest plugin support) |
 | 7 | Testing | Vitest + Testing Library · add Playwright E2E on top · Vitest only, no DOM |
 | 8 | Component library + theme | shadcn/ui + CSS-variable tokens · Base UI primitives · Radix primitives · headless, hand-rolled tokens |
+| 9 | Styling convention — **ask only if Q8 was not shadcn** | CVA + `cn()` wrapper · tailwind-variants · plain `className` passthrough |
 
 Skips that are correct, not lazy:
 
@@ -83,6 +84,15 @@ Skips that are correct, not lazy:
 - If the user says "base ui" / "baseui" in free text, it is ambiguous — Base UI
   (`@base-ui-components/react`) and Uber's Base Web (`baseui`) are different
   libraries. Ask which before installing.
+- Q9 is skipped for shadcn because its generated components already ship a CVA +
+  `cn()` convention. For every other Q8 answer it is **required**, not optional:
+  unstyled primitives with no agreed variant mechanism produce a different
+  styling shape in every component. Scaffold one worked example of the chosen
+  convention so the pattern is copyable rather than described.
+- Q9's Tailwind-specific options only apply if Q3 was Tailwind. With CSS Modules
+  or vanilla-extract, the equivalent question is answered by that library's own
+  variant API (`styleVariants` for vanilla-extract) — pick it and say so instead
+  of asking.
 
 ## 3. Build
 
@@ -94,7 +104,9 @@ patch config the earlier ones write.
    `references/astro.md`.
 3. **CSS** — `references/css.md`.
 4. **Routing** (SPA only) — `references/routing.md`.
-5. **Component library + theme** — `references/ui-theme.md`.
+5. **Component library + theme** — `references/ui-theme.md`. Includes the
+   `cn()` helper, the token layer, and one worked component in the chosen
+   styling convention.
 6. **Animation** — `references/animation.md`.
 7. **Lint / format / test** — `references/quality.md`.
 8. **Project files** — `README.md` with the real commands for *this* stack,
