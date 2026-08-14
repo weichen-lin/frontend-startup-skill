@@ -87,12 +87,16 @@ Run the second one inside a throwaway directory and inspect
 `.claude/skills/frontend-startup/` — it should contain `SKILL.md` and
 `references/`, nothing else.
 
-Because installs are copies, edits to this repo need a resync plus a **new
-session** before they take effect:
+Dogfooding this repo on itself is the fastest loop — install into the repo's own
+`.claude/skills/` (gitignored) rather than user-wide, so the skill is live in the
+session you are already editing in:
 
 ```bash
-rsync -a --delete skills/frontend-startup/ ~/.claude/skills/frontend-startup/
+rsync -a --delete skills/frontend-startup/ .claude/skills/frontend-startup/
 ```
+
+Because installs are copies, that resync plus a **new session** is needed before
+any edit takes effect.
 
 Two failure modes worth knowing when a skill does not show up:
 
