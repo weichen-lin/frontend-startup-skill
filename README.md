@@ -42,11 +42,9 @@ npx skills add weichen-lin/frontend-startup --list
 Then invoke with `/frontend-startup`, or just say "scaffold a new frontend
 project". A new session is needed for Claude Code to pick it up.
 
-Symlinking works too, if you want edits to take effect without reinstalling:
-
-```bash
-ln -s "$PWD/skills/frontend-startup" ~/.claude/skills/frontend-startup
-```
+Do **not** symlink `~/.claude/skills/frontend-startup` at the skill-directory
+level — Claude Code does not follow it, and the skill silently fails to appear
+with no error anywhere. Install a real copy.
 
 ## Layout
 
@@ -83,3 +81,16 @@ npx skills add ~/Desktop/frontend-startup --skill frontend-startup -a claude-cod
 Run the second one inside a throwaway directory and inspect
 `.claude/skills/frontend-startup/` — it should contain `SKILL.md` and
 `references/`, nothing else.
+
+Because installs are copies, edits to this repo need a resync plus a **new
+session** before they take effect:
+
+```bash
+rsync -a --delete skills/frontend-startup/ ~/.claude/skills/frontend-startup/
+```
+
+Two failure modes worth knowing when a skill does not show up:
+
+- The skill directory is a symlink — Claude Code will not follow it.
+- The `skills` CLI wrote to `.agents/skills/` and nothing mirrored it into
+  `.claude/skills/`. Pass `-a claude-code` so it targets the right place.
