@@ -26,33 +26,60 @@ not run is not done. Ends with one `git init` + initial commit; never pushes.
 
 ## Install
 
-Symlink or copy into your skills directory:
+The `skills` CLI needs Node >= 22.20.0.
 
 ```bash
-# user-wide
-ln -s "$PWD" ~/.claude/skills/frontend-startup
+# into one project — lands in ./.claude/skills/frontend-startup
+npx skills add weichen-lin/frontend-startup -a claude-code
 
-# or per-project
-mkdir -p /path/to/project/.claude/skills
-ln -s "$PWD" /path/to/project/.claude/skills/frontend-startup
+# user-wide — lands in ~/.claude/skills/frontend-startup
+npx skills add weichen-lin/frontend-startup -a claude-code -g
+
+# see what's in the repo without installing
+npx skills add weichen-lin/frontend-startup --list
 ```
 
 Then invoke with `/frontend-startup`, or just say "scaffold a new frontend
-project".
+project". A new session is needed for Claude Code to pick it up.
+
+Symlinking works too, if you want edits to take effect without reinstalling:
+
+```bash
+ln -s "$PWD/skills/frontend-startup" ~/.claude/skills/frontend-startup
+```
 
 ## Layout
 
 ```
-SKILL.md              interview flow + build order
-references/
-  node-setup.md       version managers, .node-version, package manager choice
-  nextjs.md           create-next-app flags, server/client boundary
-  spa-vite.md         Vite template, path alias, static-hosting caveat
-  astro.md            content collections, island hydration
-  css.md              Tailwind v4 @theme, CSS Modules, vanilla-extract
-  routing.md          TanStack Router, React Router hash vs browser
-  ui-theme.md         shadcn, Base UI, Radix, semantic tokens, dark mode
-  quality.md          Biome, ESLint+Prettier, Vitest, Playwright
+skills/frontend-startup/
+  SKILL.md            interview flow + build order
+  references/
+    node-setup.md     version managers, .node-version, package manager choice
+    nextjs.md         create-next-app flags, server/client boundary
+    spa-vite.md       Vite template, path alias, static-hosting caveat
+    astro.md          content collections, island hydration
+    css.md            Tailwind v4 @theme, CSS Modules, vanilla-extract
+    routing.md        TanStack Router, React Router hash vs browser
+    ui-theme.md       shadcn, Base UI, Radix, semantic tokens, dark mode
+    quality.md        Biome, ESLint+Prettier, Vitest, Playwright
 ```
 
 `references/` files are read on demand — only the ones the answers select.
+
+The `skills/<name>/` nesting is deliberate: the CLI copies the directory holding
+`SKILL.md`, so a root-level `SKILL.md` would drag this README and everything else
+into the installer's skills directory.
+
+## Developing
+
+`npx skills add` accepts a local path, so the full install path can be tested
+before anything is pushed:
+
+```bash
+npx skills add ~/Desktop/frontend-startup --list
+npx skills add ~/Desktop/frontend-startup --skill frontend-startup -a claude-code
+```
+
+Run the second one inside a throwaway directory and inspect
+`.claude/skills/frontend-startup/` — it should contain `SKILL.md` and
+`references/`, nothing else.
