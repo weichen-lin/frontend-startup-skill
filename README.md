@@ -35,13 +35,13 @@ The `skills` CLI needs Node >= 22.20.0.
 
 ```bash
 # into one project — lands in ./.claude/skills/frontend-startup
-npx skills add weichen-lin/frontend-startup -a claude-code
+npx skills add weichen-lin/frontend-startup-skill -a claude-code
 
 # user-wide — lands in ~/.claude/skills/frontend-startup
-npx skills add weichen-lin/frontend-startup -a claude-code -g
+npx skills add weichen-lin/frontend-startup-skill -a claude-code -g
 
 # see what's in the repo without installing
-npx skills add weichen-lin/frontend-startup --list
+npx skills add weichen-lin/frontend-startup-skill --list
 ```
 
 Then invoke with `/frontend-startup`, or just say "scaffold a new frontend
