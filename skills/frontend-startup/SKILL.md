@@ -1,138 +1,162 @@
 ---
 name: frontend-startup
-description: Scaffold a new frontend project through a short interview — Node version manager, pure-SPA vs full-stack (Next.js), CSS approach, animation library, routing, plus lint/format, testing, and a component library with theming. Use when the user says "new frontend project", "scaffold a frontend", "start a React app", "/frontend-startup", or asks to set up a fresh web project from scratch.
+description: Scaffold a new React + TypeScript SPA on a fixed preset — Vite+ as a project-local devDependency (Vite, Vitest, Oxlint, Oxfmt; no global vp CLI needed), Node 26 LTS, pnpm, Tailwind CSS v4, TanStack Router (file-based) + TanStack Query, shadcn/ui on Base UI with dark mode, lefthook pre-commit, and optional Motion. Asks one question. Use when the user says "new frontend project", "scaffold a frontend", "start a React app", "/frontend-startup", or asks to set up a fresh web project from scratch.
 ---
 
 # frontend-startup
 
-Interview first, generate second. Never guess the stack — a scaffold you have to
-undo costs more than the two minutes of questions.
+The stack is decided. Do not offer alternatives, do not re-interview, do not
+swap a tool because it seems a better fit — the value of a preset is that every
+project comes out the same shape. The only open question is Motion.
 
 ## Flow
 
-1. **Probe the environment** (no questions yet) — §1
-2. **Run the interview** — §2, one `AskUserQuestion` batch, answers recorded
-3. **Confirm the resolved stack** as a short table, then build — §3
-4. **Verify** install → typecheck → lint → test → dev server — §4
+1. **Probe the toolchain** — §1, no questions yet, no target directory needed
+2. **Ask, then check the target** — §2, one `AskUserQuestion`, then probe
+   `<parent>/<name>`
+3. **Print the stack table, then build** — §3, in order
+4. **Verify, then commit** — §4
 
-Detail for each choice lives in `references/`. Read only the files the answers
-select. Do not read all of them.
+Each build step has one reference file; read it when you reach that step.
+`<parent>` is the current directory unless the user named another; the
+project is `<parent>/<name>`. `pnpm create vite-plus` runs from `<parent>`;
+every command after it runs from `<parent>/<name>`.
+
+No global `vp` CLI is required. Vite+ is the project's `vite-plus`
+devDependency, run through pnpm: `pnpm run <script>`, or `pnpm exec vp <cmd>`
+for one-offs. Never call a bare `vp` in a shell.
 
 ---
 
-## 1. Probe the environment
-
-Run before asking anything. Results become the *defaults* offered in the
-interview, so the user is confirming reality rather than typing it in.
+## 1. Probe the toolchain
 
 ```bash
-# version managers
-command -v fnm nvm volta mise 2>/dev/null
-# pinned versions, nearest first
-cat .node-version .nvmrc 2>/dev/null
-cat ~/.node-version ~/.nvmrc 2>/dev/null
-node -v; npm -v
-# package managers actually installed
-command -v pnpm bun yarn 2>/dev/null
+node -v        # major must be 26
+pnpm -v        # major must be >= 11 (pnpm-workspace.yaml uses allowBuilds)
 ```
 
-Rules:
+- **Node is not 26** → tell the user to switch with their own version manager
+  (the project's `.node-version` will say `26`), and stop. Do not install or
+  switch Node yourself.
+- **pnpm missing or older than 11** → tell the user to install or upgrade pnpm
+  their usual way, and stop.
+- A global `vp` is optional. If the user has one, it coexists: for `dev`,
+  `build`, `test`, and `run` it delegates to the project's installed
+  `vite-plus`. Do not ask them to install it.
 
-- A `.node-version` / `.nvmrc` in the **target directory** wins.
-- Otherwise fall back to `~/.node-version` — treat it as the user's house
-  default and say so when offering it.
-- `fnm` present → the generated project gets a `.node-version` file (fnm reads
-  it natively) and the README documents `fnm use`.
-- No manager at all → still write `.node-version` plus an `engines` field in
-  `package.json`, and note that nothing enforces it locally.
-- Package manager: prefer whatever is installed, in order `pnpm > bun > npm`.
-  Ask only if two or more are present and the choice changes lockfile churn.
+## 2. Ask, then check the target
 
-Details and edge cases: `references/node-setup.md`.
+One `AskUserQuestion` call:
 
-## 2. The interview
-
-One `AskUserQuestion` call, batched. Fold the probe results into the option
-descriptions ("detected fnm + Node 22.11.0"). Questions, in order:
-
-| # | Question | Options |
+| Question | Options | Ask when |
 |---|---|---|
-| 1 | Node version + manager | detected pin (recommended) · latest LTS · pin manually |
-| 2 | Pure frontend or full-stack? | Vite SPA · Next.js (App Router) · Astro (content-first) |
-| 3 | CSS approach | Tailwind v4 · CSS Modules · vanilla-extract · plain CSS |
-| 4 | Animation | Motion (ex-Framer Motion) · GSAP · none for now |
-| 5 | Routing — **ask only if pure frontend** | TanStack Router · React Router hash · React Router browser · single page, no router |
+| Project directory / name | `my-app` · Other | only if the user's message did not already name it |
+| Add Motion for animation? | Yes — `motion` (`motion/react`) · No, CSS transitions only | always |
 
-Then a second batch (or extra questions in the same call, up to 4 per call) for
-the always-on extras — these were requested as standard, so ask *which flavour*,
-not *whether*:
+Nothing else is a question. A user who asks for Next.js, ESLint, Playwright, a
+form library, or another router is asking for a different skill — say that this
+preset does not cover it and stop, rather than half-bolting it on.
 
-| # | Question | Options |
-|---|---|---|
-| 6 | Lint + format | Biome (one tool, fast) · ESLint + Prettier (widest plugin support) |
-| 7 | Testing | Vitest + Testing Library · add Playwright E2E on top · Vitest only, no DOM |
-| 8 | Component library + theme | shadcn/ui + CSS-variable tokens · Base UI primitives · Radix primitives · headless, hand-rolled tokens |
-| 9 | Styling convention — **ask only if Q8 was not shadcn** | CVA + `cn()` wrapper · tailwind-variants · plain `className` passthrough |
+With `<name>` resolved, from `<parent>`:
 
-Skips that are correct, not lazy:
+```bash
+ls -A <name> 2>/dev/null                       # missing or empty = fine
+ls package.json pnpm-workspace.yaml 2>/dev/null   # in <parent>
+```
 
-- Q5 is meaningless for Next.js and Astro — file-based routing is the answer.
-- Q8's shadcn option requires Tailwind. If Q3 was not Tailwind, drop it from the
-  option list rather than offering a combination that will not install.
-- Q4 GSAP + React → `@gsap/react`'s `useGSAP` is mandatory, not optional. Note it
-  in the confirmation table.
-- "base ui" / "baseui" always means `@base-ui-components/react`. Do not ask.
-- Q9 is skipped for shadcn because its generated components already ship a CVA +
-  `cn()` convention. For every other Q8 answer it is **required**, not optional:
-  unstyled primitives with no agreed variant mechanism produce a different
-  styling shape in every component. Scaffold one worked example of the chosen
-  convention so the pattern is copyable rather than described.
-- Q9's Tailwind-specific options only apply if Q3 was Tailwind. With CSS Modules
-  or vanilla-extract, the equivalent question is answered by that library's own
-  variant API (`styleVariants` for vanilla-extract) — pick it and say so instead
-  of asking.
+- **`<name>` non-empty** → say what is in it and get an explicit yes before
+  writing anything. Never overwrite silently.
+- **A `package.json` / `pnpm-workspace.yaml` in `<parent>`** → create would
+  join that workspace and inherit its package manager. Say so and confirm the
+  location before creating.
 
 ## 3. Build
 
-Print the resolved stack as a table and start. Order matters — later steps
-patch config the earlier ones write.
+Print the resolved stack, then build:
 
-1. **Node pin** — write `.node-version`, add `engines` to `package.json`.
-2. **Framework skeleton** — `references/nextjs.md`, `references/spa-vite.md`, or
-   `references/astro.md`.
-3. **CSS** — `references/css.md`.
-4. **Routing** (SPA only) — `references/routing.md`.
-5. **Component library + theme** — `references/ui-theme.md`. Includes the
-   `cn()` helper, the token layer, and one worked component in the chosen
-   styling convention.
-6. **Animation** — `references/animation.md`.
-7. **Lint / format / test** — `references/quality.md`.
-8. **Project files** — `README.md` with the real commands for *this* stack,
-   `.gitignore`, `.editorconfig`. Then `git init` + one initial commit.
+| Layer | Choice |
+|---|---|
+| Toolchain | Vite+ (local `vite-plus`) — Vite 8, Vitest, Oxlint, Oxfmt, one `vite.config.ts` |
+| Runtime / PM | Node 26 LTS (`.node-version`) · pnpm |
+| App | React + TypeScript (create-vite `react-ts`) |
+| CSS | Tailwind CSS v4 (`@tailwindcss/vite`) |
+| Routing / data | TanStack Router file-based · TanStack Query via router context |
+| UI | shadcn/ui on Base UI · CSS-variable tokens · `.dark` class · lucide-react |
+| Animation | Motion — or none, per §2 |
+| Git hooks | lefthook pre-commit → `pnpm exec vp check --fix` |
+
+Order matters — later steps patch config that earlier ones wrote.
+
+1. **Skeleton, scripts, Node pin, pnpm settings, `@/` alias, `git init`** —
+   `references/vite-plus.md`
+2. **Tailwind** — `references/tailwind.md`
+3. **Router + Query** — `references/router.md`
+4. **shadcn/ui, tokens, dark mode** — `references/ui-theme.md`
+5. **Motion** (only if §2 said yes) — `references/animation.md`
+6. **Git hooks** — `references/git-hooks.md`
+
+Then replace the template's `README.md` with one for this project: the real
+commands (`pnpm run dev`, `check`, `test`, `test:watch`, `build`, `preview`),
+that no global CLI is needed, the Node 26 pin, and the SPA hosting snippets from
+`references/router.md`. Snippets go in the README only — create a host file
+only if the user named that host.
 
 Constraints while building:
 
-- Use the framework's own generator (`create-next-app`, `create vite`,
-  `create astro`) instead of hand-writing a skeleton. Pass flags to skip its
-  prompts so nothing blocks.
-- Pin nothing by hand that the generator pins for you.
-- One commit at the end, message `chore: scaffold <stack>`. Do not push.
-- Never overwrite an existing non-empty target directory without saying so and
-  getting a yes.
+- Use the generators (`pnpm create vite-plus`, `shadcn init` / `add`) instead of
+  hand-writing what they produce. Pass flags so nothing prompts.
+- Pin nothing by hand that a generator pins for you, except the Node 26 pin
+  (`.node-version` + `engines`) and the Vite+ `overrides` in vite-plus.md. Add
+  dependencies with `pnpm add` / `pnpm add -D` and take the version it resolves.
+- When a documented flag is rejected, run that tool's `--help`, adapt to the
+  closest equivalent, and say what you changed. Do not guess a second time.
+- Never run `vp config` or `vp hooks enable` (in any form) — lefthook owns the
+  git hooks.
 
-## 4. Verify
+## 4. Verify, then commit
 
-A scaffold is done when it runs, not when the files exist.
+A scaffold is done when it runs, not when the files exist. From `<parent>/<name>`:
 
 ```bash
-<pm> install
-<pm> run typecheck   # or: npx tsc --noEmit
-<pm> run lint
-<pm> run test        # non-watch: vitest run
-<pm> run build
+pnpm install
+pnpm run check    # format + lint + type check; must pass with no --fix
+pnpm run test     # single run, not watch
+pnpm run build
 ```
 
-Then start the dev server in the background, hit it once, and report the real
-status line. If any step fails, fix it before reporting — a broken scaffold is
-the one thing this skill must never hand over. Report each command's outcome
-plainly, including anything skipped and why.
+Then start the dev server, request `/` once, report the status, and stop it by
+port — `$!` may be a wrapper's PID rather than the server's:
+
+```bash
+pnpm exec vp dev --port 5173 --strictPort > "${TMPDIR:-/tmp}/vp-dev.log" 2>&1 &
+for i in $(seq 1 30); do
+  curl -fsS -o /dev/null -w '%{http_code}\n' http://localhost:5173/ && break
+  sleep 0.5
+done
+lsof -ti:5173 | xargs kill; tail -n 20 "${TMPDIR:-/tmp}/vp-dev.log"
+```
+
+If `--port` / `--strictPort` is rejected, check `pnpm exec vp dev --help`; if
+the server ends up on another port, use that port in both the `curl` and the
+`lsof` kill.
+
+If any step fails, fix it and rerun from that step before reporting — a broken
+scaffold is the one thing this skill must never hand over.
+
+Commit last, once everything above is green:
+
+```bash
+git config core.hooksPath          # must print nothing — see git-hooks.md
+ls .git/hooks/pre-commit           # lefthook's hook must exist
+git add -A
+git commit -m "chore: scaffold <stack>"
+```
+
+`<stack>` is e.g. `vite-plus react tanstack shadcn`, plus `motion` if installed.
+Exactly one commit; do not push. The commit runs through the lefthook
+pre-commit (`pnpm exec vp check --fix` on every staged file) — that is why hooks
+must be installed and `pnpm run check` clean first, or the hook blocks the commit or rewrites
+files inside it. Confirm the hook output shows the `check` job ran, not
+"skipped".
+
+Report each command's outcome plainly, including anything skipped and why.

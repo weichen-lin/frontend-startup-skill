@@ -1,299 +1,324 @@
-# Component library + theming
+# shadcn/ui on Base UI, tokens, dark mode
 
-## shadcn/ui (requires Tailwind)
+shadcn is not a dependency — it is a generator that copies component source into
+`src/components/ui/`. The project owns and edits those files afterwards. This
+preset uses the **Base UI** flavour (`-b base`), not Radix.
 
-Not a dependency — a generator that copies component source into your repo. You
-own and edit the files afterwards.
+## Preconditions
 
-```bash
-npx shadcn@latest init
-npx shadcn@latest add button dialog input
-```
+Both must already be true, or `init` fails with a resolve error that does not
+name the cause:
 
-`init` asks about base colour and CSS location; it detects Next vs Vite. For Vite
-it needs the `@/*` path alias already working — set that up first
-(`references/spa-vite.md`) or init fails with a confusing resolve error.
+- `src/index.css` starts with `@import "tailwindcss";` (step 2).
+- `@/*` is in tsconfig `paths` and `resolve.alias` (step 1).
 
-It writes `components.json`, `src/lib/utils.ts` (the `cn()` helper), and the
-token block in your entry CSS.
+## Init
 
-## Base UI
-
-Unstyled, accessible primitives from the MUI + Radix maintainers — the
-successor line to Radix's primitives, one package rather than one per component.
+Run from `<parent>/<name>` — this initializes the **existing** Vite project, it
+does not create one:
 
 ```bash
-<pm> add @base-ui-components/react
+pnpm dlx shadcn@latest init -b base -p nova --css-variables -y
 ```
+
+- No `-t` — `-t/--template` is shadcn's new-project scaffolding path
+  (`init -t vite` creates a fresh Vite app). In an existing project, init
+  detects Vite from `vite.config.ts`.
+- `-b base` — Base UI primitives. Without `-b`, init prompts for the base.
+- `-p nova` — a named preset, so init does not prompt for style; it also picks
+  lucide icons. shadcn's source names the Base UI variant `base-nova`, its docs
+  say `nova`.
+- `--css-variables` — theme via CSS variables, which is what makes `.dark`
+  switching work.
+- `-y` — skip the confirmation prompt.
+
+Fallbacks, in order — stop at the
+first that runs without prompting:
+
+1. Preset rejected → rerun with `-p base-nova`.
+2. Anything else rejected, or it still prompts → run
+   `pnpm dlx shadcn@latest init --help` and adapt the preset / base flags. The
+   goal is fixed: this project, Base UI, CSS variables, no prompts.
+3. Init says it cannot detect a framework → add `-t vite`. If it then asks for
+   a project name or starts creating a new directory, abort it, delete whatever
+   it created outside `<parent>/<name>`, and rerun without `-t` from inside the
+   project — the problem is the working directory or the preconditions above,
+   not the missing template flag.
+
+Then check what it wrote:
+
+- `components.json` exists with `tailwind.css` = `src/index.css`, an empty
+  `tailwind.config` (v4 has none), and `aliases` using `@/`.
+- `src/lib/utils.ts` exports `cn()`.
+- `src/index.css` now holds the token block (see below).
+- **No `baseUrl` crept into either tsconfig.** shadcn's docs recommend it; if
+  init added it, delete it — `references/vite-plus.md` explains why it silently
+  disables type checking.
+- `lucide-react` is in `dependencies`. If the preset chose another icon library,
+  `pnpm add lucide-react` and set `"iconLibrary": "lucide"` in `components.json`.
+
+## Add the components the scaffold uses
+
+```bash
+pnpm dlx shadcn@latest add button dropdown-menu -y
+pnpm exec vp check --fix && pnpm run check
+```
+
+`pnpm exec vp check --fix` reformats the generated files to the project's Oxfmt style —
+expected, not a problem. If lint flags generated files (typically
+`react-refresh/only-export-components`, because `button.tsx` exports
+`buttonVariants` next to `Button`; route files exporting `Route` trip the same
+rule), switch that rule off for those paths only, instead of editing every
+generated file. Add the conditional `lint.overrides` block shown in the final
+`vite.config.ts` in `references/vite-plus.md` — it covers
+`src/components/ui/**`, the theme provider, and `src/routes/**`, and says what
+to check if the key or rule name is rejected.
+
+## Tokens — what init writes and how to extend it
+
+`init` writes three things into `src/index.css`:
+
+- `@custom-variant dark (&:is(.dark *));` — makes `dark:` utilities key off a
+  `.dark` class instead of the media query.
+- A `:root` block defining shadcn's variables (`--background`, `--foreground`,
+  `--primary`, `--muted`, `--border`, `--radius`, and the rest), and a `.dark`
+  block redefining the same variables.
+- An `@theme inline` block such as `--color-background: var(--background);` for
+  each variable — it maps them into Tailwind namespaces, which is what produces
+  `bg-background`, `text-primary`, and the other utilities.
+
+To add an app token, touch all three places, in that shape:
+
+```css
+:root  { --success: oklch(0.62 0.17 150); }
+.dark  { --success: oklch(0.72 0.17 150); }
+@theme inline { --color-success: var(--success); }
+```
+
+Rules:
+
+- **Every token gets a value in both `:root` and `.dark`.** A token defined only
+  in one renders unstyled in the other theme, and nobody notices until a user
+  flips the toggle.
+- Semantic names (`--success`, `--muted`), never literal ones (`--green-500`).
+  The value changes per theme; the name must not.
+- Components reference semantic utilities (`bg-primary`, `text-muted-foreground`),
+  never raw colours, or dark mode has to be re-solved per component.
+
+## Dark mode — Vite ThemeProvider
+
+No `next-themes`; that is Next.js-only. shadcn's Vite pattern:
 
 ```tsx
-import { Dialog } from '@base-ui-components/react/dialog'
+// src/components/theme-provider.tsx
+import { createContext, useContext, useEffect, useState } from 'react';
 
-<Dialog.Root>
-  <Dialog.Trigger>Open</Dialog.Trigger>
-  <Dialog.Portal>
-    <Dialog.Backdrop className="fixed inset-0 bg-black/50" />
-    <Dialog.Popup className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-      <Dialog.Title>Title</Dialog.Title>
-      <Dialog.Close>Close</Dialog.Close>
-    </Dialog.Popup>
-  </Dialog.Portal>
-</Dialog.Root>
-```
+type Theme = 'dark' | 'light' | 'system';
 
-Two things that differ from Radix and trip people up:
+type ThemeProviderProps = {
+  children: React.ReactNode;
+  defaultTheme?: Theme;
+  storageKey?: string;
+};
 
-- Import per-component from a subpath (`/dialog`, `/menu`), not from the package
-  root — the root barrel is not the supported entry.
-- Styling hooks are `data-*` attributes on the parts (`data-open`,
-  `data-closed`, `data-side`). Target those instead of trying to drive state
-  from React, and exit animations work without `AnimatePresence`.
+type ThemeProviderState = {
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
+};
 
-Pair it with the token layer below and, if Tailwind was chosen, a `cn()` helper.
-`'use client'` is required on any file using these in Next.js.
+const ThemeProviderContext = createContext<ThemeProviderState>({
+  theme: 'system',
+  setTheme: () => null,
+});
 
-## Radix primitives only
+export function ThemeProvider({
+  children,
+  defaultTheme = 'system',
+  storageKey = 'vite-ui-theme',
+}: ThemeProviderProps) {
+  const [theme, setTheme] = useState<Theme>(
+    () => (localStorage.getItem(storageKey) as Theme) || defaultTheme,
+  );
 
-Unstyled, accessible behaviour — focus traps, ARIA wiring, keyboard nav — with
-your own styles on top. Pick this when the design is bespoke enough that shadcn's
-defaults would all be overwritten anyway.
+  useEffect(() => {
+    const root = window.document.documentElement;
+    root.classList.remove('light', 'dark');
+    if (theme === 'system') {
+      const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      root.classList.add(dark ? 'dark' : 'light');
+      return;
+    }
+    root.classList.add(theme);
+  }, [theme]);
 
-```bash
-<pm> add @radix-ui/react-dialog @radix-ui/react-dropdown-menu
-```
-
-Install per-primitive, not a monolith.
-
-## Headless / hand-rolled
-
-No library. Then the token layer below is the entire design system, and every
-interactive component must be built with real keyboard and ARIA support. Say out
-loud that this is the most work — it is chosen deliberately, not by default.
-
-## Styling unstyled primitives
-
-Base UI, Radix, and the headless path all hand you behaviour with no styles. That
-leaves an unanswered question — *how does a styled component get written here* —
-and if it stays unanswered every component ends up a different shape. Pick one
-convention and scaffold one worked example of it.
-
-shadcn skips this: its generated files already use CVA + `cn()`, so the
-convention arrives with the components.
-
-### The `cn()` helper — needed by all three options
-
-```bash
-<pm> add clsx tailwind-merge
-```
-
-```ts
-// src/lib/utils.ts
-import { clsx, type ClassValue } from 'clsx'
-import { twMerge } from 'tailwind-merge'
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
-}
-```
-
-`twMerge` is the part that matters: it makes a caller's `className="px-8"` beat
-the component's own `px-4` instead of both landing in the class list and letting
-source order decide. Without it, overrides fail unpredictably.
-
-### Option A — CVA + `cn()` wrapper
-
-The default. Explicit variant maps, widely recognised.
-
-```bash
-<pm> add class-variance-authority
-```
-
-```tsx
-// src/components/ui/button.tsx
-import { cva, type VariantProps } from 'class-variance-authority'
-import { cn } from '@/lib/utils'
-
-const button = cva(
-  'inline-flex items-center justify-center rounded-card font-medium transition-colors ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
-  'disabled:pointer-events-none disabled:opacity-50',
-  {
-    variants: {
-      variant: {
-        solid: 'bg-accent text-surface hover:bg-accent/90',
-        outline: 'border border-border text-fg hover:bg-surface-muted',
-        ghost: 'text-fg hover:bg-surface-muted',
-      },
-      size: { sm: 'h-8 px-3 text-sm', md: 'h-10 px-4', lg: 'h-12 px-6 text-lg' },
+  const value = {
+    theme,
+    setTheme: (next: Theme) => {
+      localStorage.setItem(storageKey, next);
+      setTheme(next);
     },
-    defaultVariants: { variant: 'solid', size: 'md' },
-  },
-)
+  };
 
-type ButtonProps = React.ComponentProps<'button'> & VariantProps<typeof button>
-
-export function Button({ className, variant, size, ...props }: ButtonProps) {
-  return <button className={cn(button({ variant, size }), className)} {...props} />
+  return <ThemeProviderContext.Provider value={value}>{children}</ThemeProviderContext.Provider>;
 }
+
+export const useTheme = () => useContext(ThemeProviderContext);
 ```
 
-Three rules that make this hold up:
-
-- Variants reference **semantic tokens** (`bg-accent`, `text-fg`), never literal
-  colours. Otherwise dark mode has to be re-solved per component.
-- `className` is destructured and passed to `cn()` **last**, so callers can
-  override. Spreading `...props` without pulling `className` out silently drops it.
-- Focus-visible styling lives in the base string, not a variant. Every variant
-  needs it, and a variant that forgets it ships an inaccessible component.
-
-### Option B — tailwind-variants
-
-Same idea, with slots for multi-part components — which is the reason to prefer
-it, since Base UI components *are* multi-part (`Root` / `Trigger` / `Popup`).
-
-```bash
-<pm> add tailwind-variants
-```
+Wrap it **outside** the Query and Router providers in `src/main.tsx`, so every
+route and every portal (menus, dialogs) sees the class:
 
 ```tsx
-import { tv } from 'tailwind-variants'
+import { ThemeProvider } from '@/components/theme-provider';
+// queryClient, router, and the Register block stay as in router.md
 
-const dialog = tv({
-  slots: {
-    backdrop: 'fixed inset-0 bg-black/50 transition-opacity data-[closed]:opacity-0',
-    popup: 'fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-card ' +
-           'bg-surface p-6 text-fg shadow-lg',
-    title: 'text-lg font-semibold',
-  },
-  variants: { size: { sm: { popup: 'w-80' }, md: { popup: 'w-[32rem]' } } },
-  defaultVariants: { size: 'md' },
-})
-
-const { backdrop, popup, title } = dialog({ size: 'sm' })
+<StrictMode>
+  <ThemeProvider defaultTheme="system" storageKey="vite-ui-theme">
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  </ThemeProvider>
+</StrictMode>
 ```
 
-`tv` includes `tailwind-merge` internally, so `cn()` is only needed for one-off
-class joins.
+`defaultTheme="system"` — follow the OS until the user picks; shadcn's docs show
+`"dark"`, which ignores the OS.
 
-### Option C — plain `className` passthrough
-
-No variant library. Components accept `className` and merge with `cn()`; callers
-compose utilities at the call site.
-
-```tsx
-export function Card({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div className={cn('rounded-card border border-border bg-surface p-4', className)} {...props} />
-}
-```
-
-Honest for a small app, and the least machinery. It stops scaling once a
-component has more than about two visual states — at that point the variant
-logic moves into caller-side ternaries, which is exactly what A and B exist to
-prevent. Say this when offering it.
-
-### Styling Base UI state — the part that is not obvious
-
-Base UI exposes state as `data-*` attributes on the parts, so state styling is
-CSS, not React. Target it with Tailwind's arbitrary-variant syntax:
-
-```tsx
-<Dialog.Popup className="transition-opacity data-[closed]:opacity-0 data-[open]:opacity-100" />
-<Menu.Item className="data-[highlighted]:bg-surface-muted" />
-<Popover.Positioner className="data-[side=top]:mb-2 data-[side=bottom]:mt-2" />
-```
-
-Because exit state is an attribute rather than an unmount, close animations work
-with plain CSS transitions — no `AnimatePresence` needed for these. Reach for
-Motion only when a primitive is *not* driving the transition.
-
-### File layout, whichever option was chosen
-
-```
-src/
-  lib/utils.ts          cn()
-  components/ui/        one file per primitive wrapper — button.tsx, dialog.tsx
-  components/           app-level composites built from ui/
-```
-
-Keep `components/ui/` as the only place raw primitives are imported. When an app
-component imports `@base-ui-components/react` directly, the convention has been
-bypassed and the styling drifts.
-
-## Token layer — all three paths get this
-
-Semantic names, not literal ones. `--color-surface`, never `--color-gray-100`,
-because the whole point is that the value changes per theme and the name does
-not.
-
-Tailwind v4:
-
-```css
-@import "tailwindcss";
-
-@theme {
-  --color-surface: oklch(1 0 0);
-  --color-surface-muted: oklch(0.97 0.005 260);
-  --color-fg: oklch(0.21 0.02 260);
-  --color-fg-muted: oklch(0.55 0.02 260);
-  --color-border: oklch(0.92 0.008 260);
-  --color-accent: oklch(0.62 0.19 259);
-  --radius-card: 0.75rem;
-}
-```
-
-Dark mode via a `data-theme` attribute plus the system default. Three blocks,
-because there are three states — explicit light, explicit dark, and unset:
-
-```css
-:root:not([data-theme="light"]) {
-  @media (prefers-color-scheme: dark) {
-    --color-surface: oklch(0.19 0.015 260);
-    --color-fg: oklch(0.96 0.005 260);
-    /* … every token redefined, none introduced here for the first time */
-  }
-}
-
-:root[data-theme="dark"] {
-  --color-surface: oklch(0.19 0.015 260);
-  --color-fg: oklch(0.96 0.005 260);
-}
-```
-
-The rule that prevents the classic bug: **every token gets its light value on
-bare `:root`**. A token defined only inside a media query or only inside
-`[data-theme="dark"]` is undefined in one of the three states, and the component
-using it renders unstyled.
-
-Non-Tailwind CSS is the same shape with plain custom properties on `:root` —
-drop the `@theme` wrapper, and reference them as `var(--color-surface)`.
-
-## Theme toggle
-
-Next.js — use `next-themes`, which handles the flash-of-wrong-theme via a
-pre-hydration script:
-
-```bash
-<pm> add next-themes
-```
-
-```tsx
-// src/components/providers.tsx
-'use client'
-import { ThemeProvider } from 'next-themes'
-export function Providers({ children }: { children: React.ReactNode }) {
-  return <ThemeProvider attribute="data-theme" enableSystem>{children}</ThemeProvider>
-}
-```
-
-Vite SPA — a small hook plus a blocking inline script in `index.html`. The script
-must be inline and in `<head>`, or the page paints light before the toggle runs:
+The provider sets the class in an effect, after first paint, so a dark-mode user
+sees a light flash on every load. Fix it with a blocking inline script in
+`<head>` of `index.html`, before the module script. It must be inline — an
+external or module script runs too late:
 
 ```html
 <script>
-  const t = localStorage.getItem('theme')
-  if (t) document.documentElement.dataset.theme = t
+  try {
+    const t = localStorage.getItem('vite-ui-theme') || 'system';
+    const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.classList.add(dark ? 'dark' : 'light');
+  } catch {}
 </script>
 ```
 
-Ship the toggle wired to a real control, not a TODO. An unreachable theme is
-untested.
+The storage key in the script and the provider must match.
+
+## Worked component — mode toggle
+
+Wire the toggle into a real control; an unreachable theme is an untested one.
+
+```tsx
+// src/components/mode-toggle.tsx
+import { Moon, Sun } from 'lucide-react';
+
+import { useTheme } from '@/components/theme-provider';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+
+export function ModeToggle() {
+  const { setTheme } = useTheme();
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="outline" size="icon" />}>
+        <Sun className="h-[1.2rem] w-[1.2rem] scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
+        <Moon className="absolute h-[1.2rem] w-[1.2rem] scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
+        <span className="sr-only">Toggle theme</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => setTheme('light')}>Light</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme('dark')}>Dark</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme('system')}>System</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+```
+
+Render it in the root layout. Replace `src/routes/__root.tsx` with this complete
+file — the version from `references/router.md` plus the `ModeToggle` import and
+header slot:
+
+```tsx
+// src/routes/__root.tsx
+import type { QueryClient } from '@tanstack/react-query';
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
+import { createRootRouteWithContext, Link, Outlet } from '@tanstack/react-router';
+import { TanStackRouterDevtools } from '@tanstack/react-router-devtools';
+
+import { ModeToggle } from '@/components/mode-toggle';
+
+interface RouterContext {
+  queryClient: QueryClient;
+}
+
+export const Route = createRootRouteWithContext<RouterContext>()({
+  component: RootLayout,
+});
+
+function RootLayout() {
+  return (
+    <>
+      <header className="flex items-center gap-4 border-b p-4">
+        <Link to="/" className="font-semibold">Home</Link>
+        <div className="ml-auto">
+          <ModeToggle />
+        </div>
+      </header>
+      <main className="p-4">
+        <Outlet />
+      </main>
+      <TanStackRouterDevtools />
+      <ReactQueryDevtools />
+    </>
+  );
+}
+```
+
+**`render`, not `asChild`.** shadcn's dark-mode docs write
+`<DropdownMenuTrigger asChild>` — that is the Radix API. Base UI composes through
+a `render` prop, and `asChild` on a Base UI part is a type error. If the
+generated `dropdown-menu.tsx` exposes a different prop, follow the generated
+file; it is the source of truth.
+
+## Base UI — what differs from Radix
+
+- State is exposed as `data-*` attributes on the parts (`data-open`,
+  `data-closed`, `data-highlighted`, `data-side`). Style state with Tailwind's
+  arbitrary variants — `data-[open]:opacity-100` — not by threading React state.
+- Because exit state is an attribute rather than an unmount, close animations
+  work with plain CSS transitions; no animation library is needed for them.
+- Import primitives only inside `src/components/ui/`. An app component importing
+  Base UI directly has bypassed the styled wrapper, and the styling drifts.
+- To change how a component looks, edit its `cva` variants in
+  `src/components/ui/<name>.tsx` — that is the styling convention shadcn ships,
+  so there is no separate variant library to choose.
+
+## Smoke test
+
+`cn()` now exists, so write the test that keeps `pnpm run test` from being
+green-because-empty (Vitest also fails outright when it finds no test files):
+
+```ts
+// src/lib/utils.test.ts
+import { describe, expect, it } from 'vite-plus/test';
+
+import { cn } from './utils';
+
+describe('cn', () => {
+  it('lets a later class override a conflicting earlier one', () => {
+    expect(cn('px-2 py-1', 'px-4')).toBe('py-1 px-4');
+  });
+});
+```
+
+Import from `vite-plus/test`, not `vitest`. Component-rendering tests need a DOM
+environment (`jsdom`) plus Testing Library, which this preset does not install —
+add them with the first real component test, not speculatively.
+
+```bash
+pnpm exec vp check --fix && pnpm run check && pnpm run test
+```

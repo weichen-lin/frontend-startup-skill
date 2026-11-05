@@ -1,33 +1,53 @@
 # frontend-startup
 
-A Claude Code skill that scaffolds a new frontend project through a short
-interview instead of guessing the stack.
+A Claude Code skill that scaffolds a new React + TypeScript SPA on one fixed
+preset. Every project comes out the same shape, so there is almost nothing to
+ask.
 
-## What it asks
+## The stack
 
-1. **Node version + manager** — probes for `fnm` / `nvm` / `volta` / `mise`, reads
-   `.node-version` in the target dir and falls back to `~/.node-version`
-2. **Pure frontend or full-stack** — Vite SPA · Next.js App Router · Astro
-3. **CSS** — Tailwind v4 · CSS Modules · vanilla-extract · plain CSS
-4. **Animation** — Motion (ex-Framer Motion) · GSAP · none
-5. **Routing** (SPA only) — TanStack Router · React Router hash · React Router
-   browser · no router
+| Layer | Choice |
+|---|---|
+| Toolchain | [Vite+](https://viteplus.dev) as the project-local `vite-plus` devDependency — Vite 8, Vitest, Oxlint, Oxfmt, type check; one `vite.config.ts` |
+| Runtime | Node 26 LTS, pinned in `.node-version` + `engines` |
+| Package manager | pnpm 11+ (`allowBuilds`, Vite+ `overrides` for `vite` / `vitest`) |
+| App | React + TypeScript, from create-vite's `react-ts` template |
+| CSS | Tailwind CSS v4 via `@tailwindcss/vite` |
+| Routing | TanStack Router, file-based (`src/routes/`) |
+| Data | TanStack Query, `QueryClient` passed through router context |
+| UI | shadcn/ui on Base UI, CSS-variable tokens, `.dark` class dark mode, lucide-react |
+| Git hooks | lefthook pre-commit → `pnpm exec vp check --fix` on staged files |
+| Animation | Motion (`motion/react`) — optional |
 
-Then, always: lint/format flavour (Biome or ESLint + Prettier), testing (Vitest +
-Testing Library, optionally Playwright), and component library + theme tokens
-(shadcn/ui · Base UI · Radix · hand-rolled).
+## The one question
 
-Picking anything other than shadcn adds one more question — the **styling
-convention** for those unstyled primitives (CVA + `cn()` · tailwind-variants ·
-plain `className` passthrough) — and scaffolds one worked component in it. shadcn
-skips the question because its generated files already carry that convention.
+**Add Motion?** Yes or no. The project directory is asked too, but only if you
+did not name it when invoking the skill.
 
-## What it does after
+## Requirements
 
-Generates with the framework's own CLI, wires the chosen pieces together in
-dependency order, writes a stack-specific README, then verifies:
-`install → typecheck → lint → test → build → dev server`. A scaffold that does
-not run is not done. Ends with one `git init` + initial commit; never pushes.
+Node 26 and pnpm 11+ — nothing else. No global `vp` CLI is needed: Vite+ is a
+devDependency of the generated project and runs through pnpm scripts
+(`pnpm run dev`, `pnpm run check`, and the rest) or `pnpm exec vp <cmd>`. If you already
+have the global CLI (`curl -fsSL https://vite.plus | bash`), it is optional and
+coexists: for `dev`, `build`, `test`, and `run` it delegates to the project's
+installed `vite-plus`.
+
+## What it does
+
+Checks that Node is 26 and pnpm is 11+, and stops with a clear message if not
+(it never installs or switches Node for you). Then it generates with
+`pnpm create vite-plus` and `shadcn init`, wires each layer in dependency order,
+and verifies: `pnpm install → pnpm run check → pnpm run test → pnpm run build →
+dev server`. A scaffold that does not run is not done. Ends with one commit, made
+through the lefthook hook it just installed; never pushes.
+
+## Status
+
+Commands, flags, and config were verified against official docs and published
+package source as of 2026-11 (Vite+ 1.5.0). The full flow has not yet been
+smoke-tested end to end. Where a flag is source-derived rather than documented,
+the skill tells the agent to check `--help` and adapt.
 
 ## Install
 
@@ -55,19 +75,17 @@ with no error anywhere. Install a real copy.
 
 ```
 skills/frontend-startup/
-  SKILL.md            interview flow + build order
+  SKILL.md            probe, the one question, build order, verify + commit
   references/
-    node-setup.md     version managers, .node-version, package manager choice
-    nextjs.md         create-next-app flags, server/client boundary
-    spa-vite.md       Vite template, path alias, static-hosting caveat
-    astro.md          content collections, island hydration
-    css.md            Tailwind v4 @theme, CSS Modules, vanilla-extract
-    routing.md        TanStack Router, React Router hash vs browser
-    ui-theme.md       shadcn, Base UI, Radix, styling conventions, tokens, dark mode
-    quality.md        Biome, ESLint+Prettier, Vitest, Playwright
+    vite-plus.md      create flags, scripts, Node 26 pin, pnpm settings + overrides, @/ alias, final vite.config.ts
+    tailwind.md       Tailwind v4 plugin, entry CSS, reduced-motion baseline
+    router.md         TanStack Router file-based + Query via context, SPA hosting caveat
+    ui-theme.md       shadcn on Base UI, tokens, ThemeProvider dark mode, mode toggle, smoke test
+    animation.md      Motion, MotionConfig reduced motion (only if chosen)
+    git-hooks.md      lefthook pre-commit, keeping Vite+'s own hooks off
 ```
 
-`references/` files are read on demand — only the ones the answers select.
+Each build step maps to one reference file, read when that step is reached.
 
 The `skills/<name>/` nesting is deliberate: the CLI copies the directory holding
 `SKILL.md`, so a root-level `SKILL.md` would drag this README and everything else
