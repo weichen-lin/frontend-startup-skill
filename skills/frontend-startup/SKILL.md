@@ -1,6 +1,8 @@
 ---
 name: frontend-startup
 description: Scaffold a new React + TypeScript SPA on a fixed preset — Vite+ as a project-local devDependency (Vite, Vitest, Oxlint, Oxfmt; no global vp CLI needed), Node 26 LTS, pnpm, Tailwind CSS v4, TanStack Router (file-based) + TanStack Query, shadcn/ui on Base UI with dark mode, lefthook pre-commit, and optional Motion. Asks one question. Use when the user says "new frontend project", "scaffold a frontend", "start a React app", "/frontend-startup", or asks to set up a fresh web project from scratch.
+metadata:
+  version: "2.0.0"
 ---
 
 # frontend-startup

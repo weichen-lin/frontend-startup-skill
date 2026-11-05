@@ -62,10 +62,31 @@ npx skills add weichen-lin/frontend-startup-skill -a claude-code -g
 
 # see what's in the repo without installing
 npx skills add weichen-lin/frontend-startup-skill --list
+
+# pin a release instead of tracking main
+npx skills add weichen-lin/frontend-startup-skill@v2.0.0 -a claude-code -g
 ```
 
 Then invoke with `/frontend-startup`, or just say "scaffold a new frontend
 project". A new session is needed for Claude Code to pick it up.
+
+### Versions
+
+Releases are semver git tags; `metadata.version` in `SKILL.md` mirrors the
+latest one (informational only — no tool reads it). An unpinned install tracks
+`main`; installs are copies, so rerun `npx skills add` (or `npx skills update`)
+to pick up changes.
+
+| Tag | What it is |
+|---|---|
+| `v2.0.0` | Fixed Vite+ preset, one question. **Breaking:** Next.js, Astro and the multi-stack interview are gone. |
+| `v1.0.0` | Interview-driven scaffold: Vite SPA / Next.js / Astro, CSS, routing, lint, test and component-library choices. |
+
+To stay on the old interview flow:
+
+```bash
+npx skills add weichen-lin/frontend-startup-skill@v1.0.0 -a claude-code -g
+```
 
 Do **not** symlink `~/.claude/skills/frontend-startup` at the skill-directory
 level — Claude Code does not follow it, and the skill silently fails to appear
