@@ -1,7 +1,10 @@
 # shadcn/ui on Base UI, tokens, dark mode
 
-shadcn is not a dependency — it is a generator that copies component source into
-`src/components/ui/`. The project owns and edits those files afterwards. This
+shadcn's CLI is a generator: it copies component source into
+`src/components/ui/`, and the project owns and edits those files afterwards.
+The `shadcn` package itself still ends up in `dependencies` — `init` adds it,
+and `src/index.css` imports `shadcn/tailwind.css` from it — so it is a real
+build-time dependency. Do not remove it. This
 preset uses the **Base UI** flavour (`-b base`), not Radix.
 
 ## Preconditions
@@ -49,11 +52,13 @@ Then check what it wrote:
 
 - `components.json` exists with `tailwind.css` = `src/index.css`, an empty
   `tailwind.config` (v4 has none), and `aliases` using `@/`.
-- `src/lib/utils.ts` exports `cn()`.
+- `src/lib/utils.ts` exports `cn()` — newer shadcn writes it as a re-export
+  from the `cn` package rather than a `clsx` + `tailwind-merge` function; both
+  are fine and the smoke test below covers either.
 - `src/index.css` now holds the token block (see below).
 - **No `baseUrl` crept into either tsconfig.** shadcn's docs recommend it; if
-  init added it, delete it — `references/vite-plus.md` explains why it silently
-  disables type checking.
+  init added it, delete it — with it, `pnpm run check` fails
+  (`references/vite-plus.md` explains why).
 - `lucide-react` is in `dependencies`. If the preset chose another icon library,
   `pnpm add lucide-react` and set `"iconLibrary": "lucide"` in `components.json`.
 
@@ -65,18 +70,19 @@ pnpm exec vp check --fix && pnpm run check
 ```
 
 `pnpm exec vp check --fix` reformats the generated files to the project's Oxfmt style —
-expected, not a problem. If lint flags generated files (typically
-`react-refresh/only-export-components`, because `button.tsx` exports
-`buttonVariants` next to `Button`; route files exporting `Route` trip the same
-rule), switch that rule off for those paths only, instead of editing every
-generated file. Add the conditional `lint.overrides` block shown in the final
-`vite.config.ts` in `references/vite-plus.md` — it covers
-`src/components/ui/**`, the theme provider, and `src/routes/**`, and says what
-to check if the key or rule name is rejected.
+expected, not a problem. `button.tsx` exporting `buttonVariants` next to
+`Button` would trip `react/only-export-components`; the `lint.overrides` block
+added in step 3 already turns it off for `src/components/ui/**` and the theme
+provider. Do not edit generated files to satisfy lint. If lint flags any other
+generated file, say which and ask before widening the override.
 
 ## Tokens — what init writes and how to extend it
 
-`init` writes three things into `src/index.css`:
+`init` rewrites `src/index.css`. Next to `@import "tailwindcss";` it adds
+`@import`s for `tw-animate-css`, `shadcn/tailwind.css`, and
+`@fontsource-variable/geist` (and the matching dependencies, plus
+`@base-ui/react`, `class-variance-authority`, `cn`, and `lucide-react`), and an
+`@layer base` block. The three parts that make up the token system are:
 
 - `@custom-variant dark (&:is(.dark *));` — makes `dark:` utilities key off a
   `.dark` class instead of the media query.
@@ -87,7 +93,7 @@ to check if the key or rule name is rejected.
   each variable — it maps them into Tailwind namespaces, which is what produces
   `bg-background`, `text-primary`, and the other utilities.
 
-To add an app token, touch all three places, in that shape:
+To add an app token, touch all three token places, in that shape:
 
 ```css
 :root  { --success: oklch(0.62 0.17 150); }
@@ -185,8 +191,9 @@ import { ThemeProvider } from '@/components/theme-provider';
 `"dark"`, which ignores the OS.
 
 The provider sets the class in an effect, after first paint, so a dark-mode user
-sees a light flash on every load. Fix it with a blocking inline script in
-`<head>` of `index.html`, before the module script. It must be inline — an
+sees a light flash on every load. Fix it with a blocking inline script in the
+`<head>` of `index.html` (create-vite puts the module script at the end of
+`<body>`, so anything in `<head>` runs before it). It must be inline — an
 external or module script runs too late:
 
 ```html

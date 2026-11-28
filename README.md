@@ -10,19 +10,23 @@ ask.
 |---|---|
 | Toolchain | [Vite+](https://viteplus.dev) as the project-local `vite-plus` devDependency — Vite 8, Vitest, Oxlint, Oxfmt, type check; one `vite.config.ts` |
 | Runtime | Node 26 LTS, pinned in `.node-version` + `engines` |
-| Package manager | pnpm 11+ (`allowBuilds`, Vite+ `overrides` for `vite` / `vitest`) |
+| Package manager | pnpm 11+ (`allowBuilds`, catalog + `overrides` for `vite` / `vitest`) |
 | App | React + TypeScript, from create-vite's `react-ts` template |
 | CSS | Tailwind CSS v4 via `@tailwindcss/vite` |
 | Routing | TanStack Router, file-based (`src/routes/`) |
 | Data | TanStack Query, `QueryClient` passed through router context |
 | UI | shadcn/ui on Base UI, CSS-variable tokens, `.dark` class dark mode, lucide-react |
-| Git hooks | lefthook pre-commit → `pnpm exec vp check --fix` on staged files |
+| Git hooks | lefthook pre-commit → `pnpm exec vp check --fix` on staged files (configured, not installed) |
+| Dead code | knip — unused files, exports, dependencies (`pnpm run knip`) |
 | Animation | Motion (`motion/react`) — optional |
 
-## The one question
+## What it asks
 
-**Add Motion?** Yes or no. The project directory is asked too, but only if you
-did not name it when invoking the skill.
+**Add Motion?** Yes or no — the only design question. The project directory is
+asked only if you did not name it when invoking the skill. Beyond that it stops
+to confirm the location only when something there needs it: a non-empty target
+directory, an enclosing pnpm workspace, or an enclosing git repo (the project
+would become a nested repo).
 
 ## Requirements
 
@@ -39,15 +43,23 @@ Checks that Node is 26 and pnpm is 11+, and stops with a clear message if not
 (it never installs or switches Node for you). Then it generates with
 `pnpm create vite-plus` and `shadcn init`, wires each layer in dependency order,
 and verifies: `pnpm install → pnpm run check → pnpm run test → pnpm run build →
-dev server`. A scaffold that does not run is not done. Ends with one commit, made
-through the lefthook hook it just installed; never pushes.
+pnpm run knip → dev server`. A scaffold that does not run is not done. Ends
+with one commit; never pushes. The lefthook config is in place but the skill
+does not install the hook (`.git/hooks` holds only git's samples) — run
+`pnpm exec lefthook install` once to turn it on.
 
 ## Status
 
-Commands, flags, and config were verified against official docs and published
-package source as of 2026-11 (Vite+ 1.5.0). The full flow has not yet been
-smoke-tested end to end. Where a flag is source-derived rather than documented,
-the skill tells the agent to check `--help` and adapt.
+The skill always uses the latest Vite+. v2.1.0 was checked with full scaffold
+runs (create through commit, including the dev-server check) on
+`create-vite-plus` / `vite-plus` 1.8.0 (2026-11-24), Node 26.13, pnpm 12.16,
+knip 6.48 and lefthook 2.2.4: the generator's output, the `vitest` catalog
+override, the lint override, the lefthook config (json/css paths, list-form
+`exclude`, flag order) and the uninstalled-hook state. Not exercised by those
+runs: the create fallback, the non-empty-directory flow (checked on 1.7.0),
+and pnpm 11. Where a
+flag is source-derived rather than documented, the skill tells the agent to
+check `--help` and adapt.
 
 ## Install
 
@@ -64,7 +76,7 @@ npx skills add weichen-lin/frontend-startup-skill -a claude-code -g
 npx skills add weichen-lin/frontend-startup-skill --list
 
 # pin a release instead of tracking main
-npx skills add weichen-lin/frontend-startup-skill@v2.0.0 -a claude-code -g
+npx skills add weichen-lin/frontend-startup-skill@v2.1.0 -a claude-code -g
 ```
 
 Then invoke with `/frontend-startup`, or just say "scaffold a new frontend
@@ -79,6 +91,7 @@ to pick up changes.
 
 | Tag | What it is |
 |---|---|
+| `v2.1.0` | Tracks Vite+ 1.8: `vitest` override via the generator's pnpm catalog, `lazyPlugins`, `react/only-export-components` override always added (rule off for `ui/`, the theme provider, `routes/`), hooks configured but left for the user to install (`allowBuilds: { lefthook: false }`, no `prepare` script), knip added, scaffolding into a non-empty directory. |
 | `v2.0.0` | Fixed Vite+ preset, one question. **Breaking:** Next.js, Astro and the multi-stack interview are gone. |
 | `v1.0.0` | Interview-driven scaffold: Vite SPA / Next.js / Astro, CSS, routing, lint, test and component-library choices. |
 
@@ -96,14 +109,15 @@ with no error anywhere. Install a real copy.
 
 ```
 skills/frontend-startup/
-  SKILL.md            probe, the one question, build order, verify + commit
+  SKILL.md            probe, the Motion question + location checks, build order, verify + commit
   references/
     vite-plus.md      create flags, scripts, Node 26 pin, pnpm settings + overrides, @/ alias, final vite.config.ts
     tailwind.md       Tailwind v4 plugin, entry CSS, reduced-motion baseline
     router.md         TanStack Router file-based + Query via context, SPA hosting caveat
     ui-theme.md       shadcn on Base UI, tokens, ThemeProvider dark mode, mode toggle, smoke test
     animation.md      Motion, MotionConfig reduced motion (only if chosen)
-    git-hooks.md      lefthook pre-commit, keeping Vite+'s own hooks off
+    git-hooks.md      lefthook pre-commit (configured, not installed), keeping Vite+'s own hooks off
+    knip.md           knip config, what its plugins cover, why each ignore
 ```
 
 Each build step maps to one reference file, read when that step is reached.
@@ -118,8 +132,8 @@ into the installer's skills directory.
 before anything is pushed:
 
 ```bash
-npx skills add ~/Desktop/frontend-startup --list
-npx skills add ~/Desktop/frontend-startup --skill frontend-startup -a claude-code
+npx skills add <path-to-clone> --list
+npx skills add <path-to-clone> --skill frontend-startup -a claude-code
 ```
 
 Run the second one inside a throwaway directory and inspect

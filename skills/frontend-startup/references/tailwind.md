@@ -19,7 +19,7 @@ in the final file in `references/vite-plus.md`:
 import tailwindcss from '@tailwindcss/vite';
 
 // in the defineConfig() object in vite.config.ts:
-plugins: [react(), tailwindcss()],   // tanstackRouter() goes in front in step 3
+plugins: lazyPlugins(() => [react(), tailwindcss()]),   // tanstackRouter() goes in front in step 3
 ```
 
 Use the Vite plugin, not `@tailwindcss/postcss`. The PostCSS route is for

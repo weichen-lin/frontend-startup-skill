@@ -25,15 +25,18 @@ this a hard requirement:
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 
 // in the defineConfig() object in vite.config.ts:
-plugins: [
+plugins: lazyPlugins(() => [
   tanstackRouter({ target: 'react', autoCodeSplitting: true }),
   react(),
   tailwindcss(),
-],
+]),
 ```
 
 Then add `'src/routeTree.gen.ts'` to both `lint.ignorePatterns` and
-`fmt.ignorePatterns` (final file: `references/vite-plus.md`).
+`fmt.ignorePatterns`, and add the whole `lint.overrides` block that turns
+`react/only-export-components` off for `src/components/ui/**`,
+`src/components/theme-provider.tsx`, and `src/routes/**` — not conditional;
+`references/vite-plus.md` explains why (final file there).
 
 ## Files
 
@@ -132,7 +135,7 @@ createRoot(document.getElementById('root')!).render(
 Rules that make this hold up:
 
 - **Loaders use `queryClient.query({ ...options, staleTime: 'static' })`.**
-  `ensureQueryData` and `fetchQuery` are deprecated in TanStack Query 5.106 and
+  `ensureQueryData` and `fetchQuery` are deprecated since TanStack Query 5.102 and
   marked for removal in the next major; old tutorials still show them.
 - `queryOptions` live in their own module, not in the route file. With
   `autoCodeSplitting` the component is moved into a separate chunk; importing

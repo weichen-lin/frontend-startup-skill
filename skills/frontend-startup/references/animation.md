@@ -1,6 +1,6 @@
 # Motion
 
-Only when the user said yes in the interview. Otherwise skip this file — Base UI
+Only when the user said yes in SKILL.md §2. Otherwise skip this file — Base UI
 state attributes plus CSS transitions already cover menus, dialogs, and
 popovers.
 
@@ -44,8 +44,10 @@ just a shorter one, branch on the hook:
 ```tsx
 import { motion, useReducedMotion } from 'motion/react';
 
-const reduce = useReducedMotion();
-<motion.div animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }} />
+export function FadeIn() {
+  const reduce = useReducedMotion();
+  return <motion.div animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }} />;
+}
 ```
 
 ## Worked example
